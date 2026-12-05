@@ -11,10 +11,11 @@ from validation import (
     validate_text,
 )
 
-#define
+
+# define
 @dataclass
 class Expense:
-    expense_id: int
+    expense_id: int | None
     date: date
     category: str
     description: str
@@ -22,14 +23,13 @@ class Expense:
     payment_method: str
 
     def __post_init__(self):
-        self.expense_id = validate_expense_id(self.expense_id)
+        if self.expense_id is not None:
+            self.expense_id = validate_expense_id(self.expense_id)
         self.date = validate_date(self.date)
         self.category = validate_text(self.category, "Category")
         self.description = validate_text(self.description, "Description")
         self.amount = validate_amount(self.amount)
-        self.payment_method = validate_text(
-            self.payment_method, "Payment method"
-        )
+        self.payment_method = validate_text(self.payment_method, "Payment method")
 
     # Called automatically when print(expense) is used.
     def __str__(self):
@@ -37,3 +37,4 @@ class Expense:
             f"{self.date} | {self.category} | {self.description} | "
             f"${self.amount:.2f} | {self.payment_method}"
         )
+    

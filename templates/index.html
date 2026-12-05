@@ -1,75 +1,149 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expense Tracker</title>
-</head>
-<style>
-    table {
-        border-collapse: collapse;
-        width: 100%;
-        table-layout: fixed;
-    }
+{% block content %}
+<header class="toolbar">
+  <h1>Expense Tracker</h1>
+  <a class="button" href="{{ url_for('add') }}">Add expense</a>
+</header>
 
-    th,
-    td {
-        border: 1px solid #ccc;
-        padding: 8px;
-        text-align: left;
-        vertical-align: middle;
-    }
-
-    th {
-        background-color: #f2f2f2;
-    }
-
-    td form {
-        display: inline;
-        margin: 0;
-    }
-
-    td a,
-    td button {
-        margin-right: 6px;
-    }
-</style>
-
-<body>
-    <h1>Expense Tracker</h1>
-    {% for message in get_flashed_messages() %}
-    <p>{{ message }}</p>
-    {% endfor %}
-
-    <p>Total Spending: ${{ "%.2f"|format(total) }}</p>
-    <a href="{{ url_for('add') }}">Add Expense</a>
-    <table>
-        <tr>
-            <th>ID</th>
-            <th>Date</th>
-            <th>Category</th>
-            <th>Description</th>
-            <th>Amount</th>
-            <th>Payment Method</th>
-            <th>Actions</th>
-        </tr>
-        {% for expense in expenses %}
-        <tr>
-            <td>{{ expense.expense_id }}</td>
-            <td>{{ expense.date }}</td>
-            <td>{{ expense.category }}</td>
-            <td>{{ expense.description }}</td>
-            <td>${{ "%.2f"|format(expense.amount) }}</td>
-            <td>{{ expense.payment_method }}</td>
-            <td>
-                <a href="{{ url_for('edit', expense_id=expense.expense_id) }}">Edit</a>
-                <form method="post" action="{{ url_for('delete', expense_id=expense.expense_id) }}">
-                    <button type="submit">Delete</button>
-                </form>
-            </td>
-        </tr>
+<div class="ledger">
+<aside class="ledger-sidebar" aria-label="Expense filters and spending summary">
+<form class="card panel" method="get" action="{{ url_for('index') }}" aria-labelledby="filter-heading">
+  <h2 id="filter-heading">Find expenses</h2>
+  <div class="filter-grid">
+    <label class="full">Search
+      <input type="search" name="q" value="{{ search }}" placeholder="Description or category">
+    </label>
+    <label class="full">Category
+      <select name="category">
+        <option value="">Categories</option>
+        {% for category in categories %}
+          <option value="{{ category }}"{% if category == selected_category %} selected{% endif %}>{{ category }}</option>
         {% endfor %}
-    </table>
-</body>
-</html>
+      </select>
+    </label>
+    <label class="full">Payment method
+      <select name="payment_method">
+        <option value="">Payment Methods</option>
+        {% for method in payment_methods %}
+          <option value="{{ method }}"{% if request.args.get('payment_method') == method %} selected{% endif %}>{{ method }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="full">Sort by
+      <select name="sort">
+        {% for value, label in [('date_desc', 'Newest first'), ('date_asc', 'Oldest first'), ('amount_desc', 'Highest amount'), ('amount_asc', 'Lowest amount')] %}
+          <option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <details class="more-filters"{% if request.args.get('date_from') or request.args.get('date_to') or request.args.get('min_amount') or request.args.get('max_amount') %} open{% endif %}>
+    <summary>Date and amount filters</summary>
+    <div class="filter-grid">
+    <label>From date
+      <input type="date" name="date_from" value="{{ request.args.get('date_from', '') }}">
+    </label>
+    <label>To date
+      <input type="date" name="date_to" value="{{ request.args.get('date_to', '') }}">
+    </label>
+    <label>Minimum amount ($)
+      <input type="number" name="min_amount" min="0" step="0.01" value="{{ request.args.get('min_amount', '') }}">
+    </label>
+    <label>Maximum amount ($)
+      <input type="number" name="max_amount" min="0" step="0.01" value="{{ request.args.get('max_amount', '') }}">
+    </label>
+    </div>
+  </details>
+  <div class="actions">
+    <button type="submit">Apply filters</button>
+    <a class="button secondary" href="{{ url_for('index') }}">Clear</a>
+  </div>
+</form>
+
+<div class="spending-overview">
+  <section class="card panel" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">{{ 'Filtered spending' if has_filters else 'Total spending' }}</h2>
+    <p class="total amount" style="text-align: left; white-space: normal">${{ "{:,.2f}".format(total) }}</p>
+    <p class="muted">Across {{ match_count }} {{ 'expense' if match_count == 1 else 'expenses' }}{% if has_filters %} matching your filters{% endif %}.</p>
+    {% if category_totals %}
+      <details class="more-filters">
+      <summary>Category totals</summary>
+      <dl class="breakdown" aria-label="Category totals">
+        {% for category, amount in category_totals %}
+          <div><dt>{{ category }}</dt><dd class="amount">${{ "{:,.2f}".format(amount) }}</dd></div>
+        {% endfor %}
+      </dl>
+      </details>
+    {% endif %}
+  </section>
+  {% if category_chart %}
+    <figure class="card panel">
+      <figcaption><h2>Spending by category</h2></figcaption>
+      <img class="chart" src="data:image/png;base64,{{ category_chart }}"
+           alt="Horizontal bar chart comparing spending by category. Exact totals are listed in the spending summary."
+           width="600" height="300">
+    </figure>
+  {% endif %}
+</div>
+</aside>
+
+<section class="card" aria-labelledby="expenses-heading">
+  <header class="panel table-head">
+    <h2 id="expenses-heading">Expenses</h2>
+    <p class="muted">{% if match_count %}Showing {{ first_result }}–{{ last_result }} of {{ match_count }}{% else %}0 expenses{% endif %}</p>
+  </header>
+  {% if expenses %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable expense table">
+      <table aria-labelledby="expenses-heading">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col">Category</th>
+            <th scope="col">Payment method</th>
+            <th scope="col" class="amount">Amount</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for expense in expenses %}
+            <tr>
+              <td>{{ expense.date }}</td>
+              <td>{{ expense.description }}</td>
+              <td>{{ expense.category }}</td>
+              <td>{{ expense.payment_method }}</td>
+              <td class="amount">${{ "{:,.2f}".format(expense.amount) }}</td>
+              <td>
+                <div class="actions row-actions">
+                  <a href="{{ url_for('edit', expense_id=expense.expense_id) }}" aria-label="Edit {{ expense.description }}">Edit</a>
+                  <form method="post" action="{{ url_for('delete', expense_id=expense.expense_id) }}"
+                        onsubmit="return confirm('Delete this expense?');">
+                    <button class="delete" type="submit" aria-label="Delete {{ expense.description }}">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_count > 1 %}
+      <nav class="panel pagination" aria-label="Expense pages">
+        {% if page > 1 %}
+          <a class="button secondary" href="{{ url_for('index', page=page-1, **page_args) }}">Previous</a>
+        {% endif %}
+        <span class="muted">Page {{ page }} of {{ page_count }}</span>
+        {% if page < page_count %}
+          <a class="button secondary" href="{{ url_for('index', page=page+1, **page_args) }}">Next</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% elif has_filters %}
+    <p class="panel">No expenses match your filters. <a href="{{ url_for('index') }}">Clear filters</a></p>
+  {% else %}
+    <p class="panel">No expenses yet. <a href="{{ url_for('add') }}">Add your first expense</a>.</p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,98 +1,50 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ page_title }}</title>
-</head>
-<body>
-    <h1>{{ page_title }}</h1>
+{% extends "base.html" %}
+{% block title %}{{ page_title }} | Expense Tracker{% endblock %}
 
-    <!-- Show validation or database messages from Flask. -->
-    {% for message in get_flashed_messages() %}
-        <p>{{ message }}</p>
-    {% endfor %}
-
-    <form method="post">
-        <p>
-            <label for="date">Date:</label>
-            <input
-                type="date"
-                id="date"
-                name="date"
-                value="{{ expense.date if expense else '' }}"
-                required
-            >
-        </p>
-
-        <p>
-            <label for="category">Category:</label>
-            <select id="category" name="category" required>
-                {% for category in [
-                    "Food",
-                    "Entertainment",
-                    "Groceries",
-                    "Transportation",
-                    "Other"
-                ] %}
-                    <option
-                        value="{{ category }}"
-                        {% if expense and expense.category == category %}selected{% endif %}
-                    >
-                        {{ category }}
-                    </option>
-                {% endfor %}
-            </select>
-        </p>
-
-        <p>
-            <label for="description">Description:</label>
-            <input
-                type="text"
-                id="description"
-                name="description"
-                value="{{ expense.description if expense else '' }}"
-                required
-            >
-        </p>
-
-        <p>
-            <label for="amount">Amount:</label>
-            <input
-                type="number"
-                id="amount"
-                name="amount"
-                value="{{ expense.amount if expense else '' }}"
-                min="0.01"
-                step="0.01"
-                required
-            >
-        </p>
-
-        <p>
-            <label for="payment_method">Payment method:</label>
-            <select id="payment_method" name="payment_method" required>
-                {% for method in [
-                    "Credit Card",
-                    "Debit Card",
-                    "Cash",
-                    "Other"
-                ] %}
-                    <option
-                        value="{{ method }}"
-                        {% if expense and expense.payment_method == method %}selected{% endif %}
-                    >
-                        {{ method }}
-                    </option>
-                {% endfor %}
-            </select>
-        </p>
-
-        <button type="submit">
-            {% if expense %}Update Expense{% else %}Add Expense{% endif %}
-        </button>
-
-        <a href="{{ url_for('index') }}">Cancel</a>
-    </form>
-</body>
-</html>
+{% block content %}
+<h1>{{ page_title }}</h1>
+<form class="card entry" method="post">
+  <label>Date
+    <input type="date" name="date" required max="{{ today }}"
+      value="{{ request.form.get('date', expense.date if expense else '') }}">
+  </label>
+  <label>Description
+    <input type="text" name="description" required
+      value="{{ request.form.get('description', expense.description if expense else '') }}">
+  </label>
+  <label>Category
+    <select name="category" required>
+      {% set selected_category = request.form.get(
+      'category',
+      expense.category if expense else ''
+      ) %}
+      {% for category in categories %}
+      <option value="{{ category }}" {% if category==selected_category %}selected{% endif %}>
+        {{ category }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Amount ($)
+    <input type="number" name="amount" min="0.01" step="0.01" required
+      value="{{ request.form.get('amount', expense.amount if expense else '') }}">
+  </label>
+  <label>Payment method
+    <select name="payment_method" required>
+      {% set selected_payment_method = request.form.get(
+      'payment_method',
+      expense.payment_method if expense else ''
+      ) %}
+      {% for payment_method in payment_methods %}
+      <option value="{{ payment_method }}" {% if payment_method==selected_payment_method %}selected{% endif %}>
+        {{ payment_method }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <div class="actions">
+    <button type="submit">Save expense</button>
+    <a href="{{ url_for('index') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
