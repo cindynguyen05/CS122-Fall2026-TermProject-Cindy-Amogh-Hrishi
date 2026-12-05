@@ -22,7 +22,7 @@ Base = declarative_base()
 
 #uses a new file so old expense.db is not overwritten
 # avoids overwriting the existing expense.db file
-engine = create_engine("sqlite:///expenses.db")
+engine = create_engine("sqlite:///expenses_normalized.db")
 Session = sessionmaker(bind=engine)
 
 # Define the database models for categories, payment methods, and expenses
@@ -67,7 +67,7 @@ class ExpenseRecord(Base):
     DEFAULT_CATEGORIES = ["Food", 
                           "Transportation",
                           "Entertainment",
-                          "Utilities",
+                          "Groceries",
                           "Other"]
 
     DEFAULT_PAYMENT_METHODS = ["Cash",
@@ -92,7 +92,7 @@ def initialize_database():
 
 def _get_or_create_category(session, name):
     """find category by name, create if it does not exist."""
-    name = validate_text(name)
+    name = validate_text(name, "Category")
     category = session.query(CategoryRecord).filter_by(name=name).first()
 
     if category is None:
@@ -104,7 +104,7 @@ def _get_or_create_category(session, name):
 
 def _get_or_create_payment_method(session, name):
     """find payment method by name, create if it does not exist."""
-    name = validate_text(name)
+    name = validate_text(name, "Payment Method")
     payment_method = session.query(PaymentMethodRecord).filter_by(name=name).first()
 
     if payment_method is None:
